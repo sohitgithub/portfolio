@@ -2011,3 +2011,13 @@ a {
   border: 1px solid rgba(255,255,255,0.10);
 }
 .projects-grid .project-card.reveal-in:nth-child(n+5) { transition-delay: 0.12s; }
+
+.project-private{
+  margin-top: auto;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: rgba(255,255,255,0.6);
+}
