@@ -1,217 +1,168 @@
-const glow1 = document.querySelector(".glow1");
-const glow2 = document.querySelector(".glow2");
-const navToggle = document.querySelector(".nav-toggle");
-const siteNav = document.querySelector("#site-nav");
-const navBackdrop = document.querySelector("#nav-backdrop");
-const yearEl = document.querySelector("#year");
-const contactForm = document.querySelector("#contact-form");
-const contactToast = document.querySelector("#contact-toast");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// Year
+const yearEl = document.getElementById("year");
 if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
-// Scroll reveal
-const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-if (!prefersReducedMotion) {
-  const revealEls = Array.from(document.querySelectorAll("[data-reveal]"));
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("reveal-in");
-          io.unobserve(entry.target);
-        }
-      }
-    },
-    { threshold: 0.12 }
-  );
-  for (const el of revealEls) io.observe(el);
-} else {
-  document.querySelectorAll("[data-reveal]").forEach((el) => el.classList.add("reveal-in"));
-}
-
-function setNavOpen(open) {
-  if (!siteNav || !navToggle) return;
-  siteNav.classList.toggle("open", open);
-  navToggle.classList.toggle("is-open", open);
-  navToggle.setAttribute("aria-expanded", String(open));
-  navToggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
-  document.body.classList.toggle("nav-open", open);
-  if (navBackdrop) {
-    navBackdrop.classList.toggle("is-visible", open);
-    navBackdrop.hidden = !open;
-    navBackdrop.setAttribute("aria-hidden", String(!open));
-  }
-}
+// Header border after scroll
+const header = document.querySelector(".site-header");
+const onScroll = () => header && header.classList.toggle("is-scrolled", window.scrollY > 8);
+window.addEventListener("scroll", onScroll, { passive: true });
+onScroll();
 
 // Mobile menu
+const navToggle = document.querySelector(".nav-toggle");
+const siteNav = document.getElementById("site-nav");
+function setNav(open) {
+  if (!navToggle || !siteNav) return;
+  siteNav.classList.toggle("open", open);
+  navToggle.setAttribute("aria-expanded", String(open));
+  navToggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+}
 if (navToggle && siteNav) {
-  navToggle.addEventListener("click", () => {
-    setNavOpen(!siteNav.classList.contains("open"));
-  });
+  navToggle.addEventListener("click", () => setNav(!siteNav.classList.contains("open")));
+  siteNav.addEventListener("click", (e) => { if (e.target instanceof HTMLAnchorElement) setNav(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setNav(false); });
+  window.addEventListener("resize", () => { if (window.innerWidth > 820) setNav(false); });
+}
 
-  if (navBackdrop) {
-    navBackdrop.addEventListener("click", () => setNavOpen(false));
-  }
-
-  siteNav.addEventListener("click", (e) => {
-    const target = e.target;
-    if (target instanceof HTMLAnchorElement && siteNav.classList.contains("open")) {
-      setNavOpen(false);
-    }
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && siteNav.classList.contains("open")) {
-      setNavOpen(false);
-    }
-  });
-
-  window.addEventListener("resize", () => {
-    if (window.innerWidth > 820 && siteNav.classList.contains("open")) {
-      setNavOpen(false);
-    }
+// Active nav link
+const navLinks = [...document.querySelectorAll('.site-nav a[href^="#"]')];
+if ("IntersectionObserver" in window && navLinks.length) {
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) {
+        navLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + e.target.id));
+      }
+    });
+  }, { rootMargin: "-40% 0px -55% 0px" });
+  navLinks.forEach((a) => {
+    const el = document.querySelector(a.getAttribute("href"));
+    if (el) io.observe(el);
   });
 }
 
-// Active nav state
-const navLinks = Array.from(document.querySelectorAll('.site-nav a[href^="#"]'));
-const sectionIds = navLinks
-  .map((a) => a.getAttribute("href"))
-  .filter(Boolean)
-  .map((h) => h.slice(1))
-  .filter((id) => id && document.getElementById(id));
+// Project filters
+const filters = document.querySelectorAll(".filter");
+const cards = document.querySelectorAll(".work-card");
+filters.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const f = btn.dataset.filter;
+    filters.forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    cards.forEach((card) => {
+      const show = f === "all" || card.dataset.cat === f;
+      card.classList.remove("is-entering");
+      card.classList.toggle("is-hidden", !show);
+      if (show && !reduceMotion) { void card.offsetWidth; card.classList.add("is-entering"); }
+    });
+  });
+});
 
-function setActiveLink(id) {
-  for (const a of navLinks) {
-    const target = a.getAttribute("href")?.slice(1);
-    a.classList.toggle("active", target === id);
-  }
+// Count up the stats when they come into view
+const nums = document.querySelectorAll("[data-count]");
+if (nums.length && "IntersectionObserver" in window && !reduceMotion) {
+  const run = (el) => {
+    const end = parseInt(el.dataset.count, 10);
+    const start = performance.now();
+    const tick = (t) => {
+      const p = Math.min(1, (t - start) / 1200);
+      el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3))) + "+";
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) { run(e.target); io.unobserve(e.target); } });
+  }, { threshold: 0.6 });
+  nums.forEach((n) => io.observe(n));
 }
 
-if (sectionIds.length) {
-  const sectionObserver = new IntersectionObserver(
-    (entries) => {
-      const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-      const top = visible[0];
-      if (top?.target?.id) setActiveLink(top.target.id);
-    },
-    { rootMargin: "-30% 0px -60% 0px", threshold: [0.1, 0.2, 0.35, 0.5] }
-  );
-  for (const id of sectionIds) {
-    const el = document.getElementById(id);
-    if (el) sectionObserver.observe(el);
-  }
-}
-
-function showContactToast(message, variant = "success") {
-  if (!contactToast) return;
-  const msgEl = contactToast.querySelector(".toast-message");
-  if (msgEl) msgEl.textContent = message;
-
-  window.clearTimeout(showContactToast._hide);
-  window.clearTimeout(showContactToast._hideHidden);
-
-  contactToast.classList.remove("toast--success", "toast--error");
-  contactToast.classList.add(variant === "error" ? "toast--error" : "toast--success");
-
-  contactToast.setAttribute("role", variant === "error" ? "alert" : "status");
-  contactToast.setAttribute("aria-live", variant === "error" ? "assertive" : "polite");
-
-  contactToast.removeAttribute("hidden");
-  contactToast.classList.add("show");
-  showContactToast._hide = window.setTimeout(() => {
-    contactToast.classList.remove("show");
-    showContactToast._hideHidden = window.setTimeout(() => contactToast.setAttribute("hidden", ""), 320);
+// Contact form to Formspree, with a toast instead of a redirect
+const form = document.getElementById("contact-form");
+const toast = document.getElementById("contact-toast");
+function showToast(msg, error) {
+  if (!toast) return;
+  toast.querySelector(".toast-message").textContent = msg;
+  toast.classList.toggle("toast--error", !!error);
+  toast.setAttribute("role", error ? "alert" : "status");
+  toast.hidden = false;
+  requestAnimationFrame(() => toast.classList.add("show"));
+  clearTimeout(showToast.t);
+  showToast.t = setTimeout(() => {
+    toast.classList.remove("show");
+    setTimeout(() => { toast.hidden = true; }, 300);
   }, 4500);
 }
-
-// Contact form → Formspree (JSON response, no redirect)
-if (contactForm) {
-  contactForm.addEventListener("submit", async (e) => {
+if (form) {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const submitBtn = contactForm.querySelector('button[type="submit"]');
-    const endpoint = contactForm.getAttribute("action");
-    if (!endpoint) return;
-
-    if (submitBtn) submitBtn.disabled = true;
+    const btn = form.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
     try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        body: new FormData(contactForm),
-        headers: { Accept: "application/json" },
-      });
-      const data = res.ok ? null : await res.json().catch(() => null);
+      const res = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
       if (res.ok) {
-        showContactToast("Thanks! Your message was sent.");
-        contactForm.reset();
+        showToast("Message sent. I will reply within a few hours.");
+        form.reset();
       } else {
-        const errMsg =
-          data && typeof data.error === "string"
-            ? data.error
-            : "Could not send your message. Please try again.";
-        showContactToast(errMsg, "error");
+        const data = await res.json().catch(() => null);
+        showToast(data && typeof data.error === "string" ? data.error : "Your message was not sent. Please try again, or message me on WhatsApp.", true);
       }
     } catch {
-      showContactToast("Network error. Please try again.", "error");
+      showToast("No internet connection. Check it and try again, or message me on WhatsApp.", true);
     } finally {
-      if (submitBtn) submitBtn.disabled = false;
+      if (btn) btn.disabled = false;
     }
   });
 }
 
-// Glows follow pointer (reduced motion friendly)
-if (glow1 && glow2 && !prefersReducedMotion) {
-  const heroEl = document.querySelector(".hero");
-  let mouseX = window.innerWidth * 0.35;
-  let mouseY = window.innerHeight * 0.4;
-  let posX1 = mouseX;
-  let posY1 = mouseY;
-  let posX2 = mouseX;
-  let posY2 = mouseY;
-
-  function centerGlowOnHero() {
-    if (!heroEl) return;
-    const rect = heroEl.getBoundingClientRect();
-    mouseX = rect.left + rect.width * 0.5;
-    mouseY = rect.top + rect.height * 0.38;
-    posX1 = mouseX;
-    posY1 = mouseY;
-    posX2 = mouseX;
-    posY2 = mouseY;
-  }
-
-  centerGlowOnHero();
-  window.addEventListener("resize", centerGlowOnHero);
-
-  document.addEventListener("mousemove", (e) => {
-    mouseX = e.clientX;
-    mouseY = e.clientY;
-  });
-
-  document.addEventListener(
-    "touchstart",
-    (e) => {
-      const t = e.touches[0];
-      if (t) {
-        mouseX = t.clientX;
-        mouseY = t.clientY;
-      }
-    },
-    { passive: true }
-  );
-
-  function animate() {
-    posX1 += (mouseX - posX1) * 0.05;
-    posY1 += (mouseY - posY1) * 0.05;
-
-    posX2 += (mouseX - posX2) * 0.02;
-    posY2 += (mouseY - posY2) * 0.02;
-
-    glow1.style.transform = `translate(${posX1}px, ${posY1}px)`;
-    glow2.style.transform = `translate(${posX2}px, ${posY2}px)`;
-
-    requestAnimationFrame(animate);
-  }
-
-  animate();
-}
+// Hero deck: the top card slides away and goes to the back
+(() => {
+  const deck = document.querySelector(".deck");
+  if (!deck) return;
+  const wrap = deck.closest(".deck-wrap");
+  const cards = [...deck.querySelectorAll(".deck-card")];
+  const now = wrap.querySelector(".deck-now");
+  const nextBtn = wrap.querySelector(".deck-next");
+  const order = cards.map((_, k) => k);
+  let busy = false, timer = null;
+  const paint = () => {
+    order.forEach((cardIdx, pos) => {
+      const c = cards[cardIdx];
+      c.style.setProperty("--pos", pos);
+      c.dataset.pos = pos;
+      c.setAttribute("aria-hidden", pos === 0 ? "false" : "true");
+      c.querySelectorAll("a").forEach((a) => { a.tabIndex = pos === 0 ? 0 : -1; });
+    });
+    if (now) now.textContent = String(order[0] + 1);
+  };
+  const next = () => {
+    if (busy) return;
+    busy = true;
+    const top = cards[order[0]];
+    cards.forEach((c) => c.classList.add("no-anim"));
+    if (reduceMotion) { order.push(order.shift()); paint(); busy = false; return; }
+    top.classList.add("is-leaving");
+    setTimeout(() => {
+      order.push(order.shift());
+      top.style.transition = "none";
+      top.classList.remove("is-leaving");
+      paint();
+      void top.offsetWidth;
+      top.style.transition = "";
+      busy = false;
+    }, 560);
+  };
+  const start = () => { if (reduceMotion) return; stop(); timer = setInterval(next, 3600); };
+  const stop = () => { clearInterval(timer); timer = null; };
+  paint();
+  if (nextBtn) nextBtn.addEventListener("click", () => { next(); start(); });
+  wrap.addEventListener("mouseenter", stop);
+  wrap.addEventListener("mouseleave", start);
+  wrap.addEventListener("focusin", stop);
+  // wait for the deal-in animation before rotating
+  setTimeout(start, 1800);
+})();
